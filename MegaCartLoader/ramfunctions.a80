@@ -141,8 +141,9 @@ NONCOMPRESSED_COPY:
 PROGRAM_COPY_LOOP:
         ldi                                     ; copy byte
 
-        ; check remaining bytes
-        ret      po                             ; return if no more bytes left
+        ; (the page switch is checked before the remaining bytes: a block that ends
+        ; with the last byte of a page must leave HL on the next page's first data
+        ; byte, or the next read starts at address 0 of the old page, its header)
 
         ifdef FIX_HW_BUG
         ; fixes hw bug of the first version of the card
@@ -163,7 +164,7 @@ PROGRAM_COPY_UPDATE_SOURCE_ADDRESS:
         ; check for page switch
         ld      a, h
         or      a, l
-        jr      nz, PROGRAM_COPY_LOOP
+        jr      nz, PROGRAM_COPY_CHECK_LENGTH
 
         ; page end reached -> switch page
         ld      a, (CURRENT_PAGE_INDEX)
@@ -175,7 +176,13 @@ PROGRAM_COPY_UPDATE_SOURCE_ADDRESS:
         ; update page ROM address
         ld      hl, PAGE_DATA_START_ADDRESS
 
-        jr      PROGRAM_COPY_LOOP
+PROGRAM_COPY_CHECK_LENGTH:
+        ; check remaining bytes
+        ld      a, b
+        or      a, c
+        jr      nz, PROGRAM_COPY_LOOP
+
+        ret
 
         endif
 
